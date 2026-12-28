@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>전자기 유도 시뮬레이션</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        padding: 25px;
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    .container {
+        max-width: 950px;
+        margin: auto;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 8px;
+    }
+
+    .description {
+        text-align: center;
+        color: #64748b;
+        margin-bottom: 25px;
+    }
+
+    .panel {
+        background: white;
+        padding: 22px;
+        border-radius: 14px;
+        margin-bottom: 20px;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+    }
+
+    h2 {
+        font-size: 19px;
+        margin-top: 0;
+    }
+
+    canvas {
+        width: 100%;
+        display: block;
+        background: #f8fafc;
+        border-radius: 10px;
+    }
+
+    #simulation {
+        height: 260px;
+    }
+
+    #graph {
+        height: 220px;
+    }
+
+    .controls {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+    }
+
+    .control label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 10px;
+    }
+
+    .control input {
+        width: 100%;
+        cursor: pointer;
+    }
+
+    .value {
+        color: #2563eb;
+        font-weight: bold;
+    }
+
+    .buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    button {
+        border: none;
+        padding: 11px 22px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: white;
+        font-size: 15px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #1d4ed8;
+    }
+
+    button.secondary {
+        background: #64748b;
+    }
+
+    .result {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-top: 15px;
+    }
+
+    .result-box {
+        background: #eff6ff;
+        padding: 16px;
+        border-radius: 10px;
+        text-align: center;
+    }
+
+    .result-box span {
+        display: block;
+        color: #64748b;
+        margin-bottom: 7px;
+    }
+
+    .result-box strong {
+        font-size: 22px;
+        color: #1d4ed8;
+    }
+
+    .formula {
+        background: #f8fafc;
+        padding: 15px;
+        border-radius: 8px;
+        line-height: 1.8;
+        overflow-wrap: break-word;
+    }
+
+    @media (max-width: 650px) {
+        body {
+            padding: 12px;
+        }
+
+        .controls {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>전자기 유도 시뮬레이션</h1>
+    <p class="description">
+        자석의 움직임과 코일의 조건에 따른 유도 전압의 변화를 확인해 보세요.
+    </p>
+
+    <section class="panel">
+        <h2>1. 전자기 유도 관찰</h2>
+        <canvas id="simulation" width="900" height="260"></canvas>
+
+        <div class="result">
+            <div class="result-box">
+                <span>현재 유도 전압</span>
+                <strong id="voltage">0.00 mV</strong>
+            </div>
+            <div class="result-box">
+                <span>자석의 이동 방향</span>
+                <strong id="direction">정지</strong>
+            </div>
+        </div>
+
+        <div class="buttons">
+            <button id="toggle">일시 정지</button>
+            <button class="secondary" id="reset">초기화</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>2. 실험 조건 조절</h2>
+
+        <div class="controls">
+            <div class="control">
+                <label>자기장의 세기: <span class="value" id="bValue">0.5 T</span></label>
+                <input id="magnetic" type="range" min="0.1" max="1.5" step="0.1" value="0.5">
+            </div>
+
+            <div class="control">
+                <label>코일의 감은 수: <span class="value" id="nValue">100회</span></label>
+                <input id="turns" type="range" min="50" max="500" step="10" value="100">
+            </div>
+
+            <div class="control">
+                <label>자석의 이동 속도: <span class="value" id="sValue">1.0배</span></label>
+                <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>3. 유도 전압 변화 그래프</h2>
+        <canvas id="graph" width="900" height="220"></canvas>
+    </section>
+
+    <section class="panel">
+        <h2>4. 전자기 유도 원리</h2>
+        <div class="formula">
+            <strong>패러데이의 전자기 유도 법칙</strong><br>
+            유도 전압 = -코일의 감은 수 × 자기 선속의 시간에 따른 변화율<br><br>
+            <strong>ε = -N × ΔΦ / Δt</strong><br><br>
+            자기장의 세기가 커지거나 코일의 감은 수가 많아지면
+            유도 전압이 커질 수 있어. 또한 자석의 이동 속도가 빨라지면
+            자기 선속의 변화율이 커져 유도 전압도 증가해.
+        </div>
+    </section>
+
+</div>
+
+<script>
+const simCanvas = document.getElementById("simulation");
+const sim = simCanvas.getContext("2d");
+
+const graphCanvas = document.getElementById("graph");
+const graph = graphCanvas.getContext("2d");
+
+const magnetic = document.getElementById("magnetic");
+const turns = document.getElementById("turns");
+const speed = document.getElementById("speed");
+
+let time = 0;
+let running = true;
+let lastTime = 0;
+let voltageHistory = [];
+
+const area = 0.01;
+const amplitude = 0.12;
+const sigma = 0.06;
+
+function getValues(t) {
+    const B = Number(magnetic.value);
+    const N = Number(turns.value);
+    const v = Number(speed.value);
+
+    const omega = 2 * Math.PI * 0.5 * v;
+
+    // 자석의 위치와 이동 속도
+    const x = amplitude * Math.sin(omega * t);
+    const dx = amplitude * omega * Math.cos(omega * t);
+
+    // 코일을 통과하는 자기 선속의 간단한 근사 모델
+    const flux = B * area * Math.exp(
+        -(x * x) / (2 * sigma * sigma)
+    );
+
+    // 자기 선속의 시간에 따른 변화율
+    const dFlux = flux * (-x / (sigma * sigma)) * dx;
+
+    // 패러데이 법칙
+    const emf = -N * dFlux;
+
+    return { x, dx, emf };
+}
+
+function drawSimulation(values) {
+    const w = simCanvas.width;
+    const h = simCanvas.height;
+
+    sim.clearRect(0, 0, w, h);
+
+    // 코일
+    sim.strokeStyle = "#2563eb";
+    sim.lineWidth = 5;
+
+    for (let i = 0; i < 7; i++) {
+        sim.beginPath();
+        sim.ellipse(450, 130, 35 + i * 5, 75, 0, 0, Math.PI * 2);
+        sim.stroke();
+    }
+
+    // 코일 중심 표시
+    sim.fillStyle = "#64748b";
+    sim.font = "16px Arial";
+    sim.textAlign = "center";
+    sim.fillText("코일", 450, 235);
+
+    // 자석 위치
+    const magnetX = 450 + values.x * 850;
+
+    // 자석
+    sim.fillStyle = "#ef4444";
+    sim.fillRect(magnetX - 45, 105, 45, 50);
+
+    sim.fillStyle = "#2563eb";
+    sim.fillRect(magnetX, 105, 45, 50);
+
+    sim.fillStyle = "white";
+    sim.font = "bold 18px Arial";
+    sim.fillText("N", magnetX - 22, 136);
+    sim.fillText("S", magnetX + 22, 136);
+
+    // 자석 이동 방향 화살표
+    sim.strokeStyle = "#0f172a";
+    sim.fillStyle = "#0f172a";
+    sim.lineWidth = 3;
+
+    const arrowDirection = values.dx >= 0 ? 1 : -1;
+    const arrowX = magnetX;
+    const arrowY = 85;
+
+    sim.beginPath();
+    sim.moveTo(arrowX - 20 * arrowDirection, arrowY);
+    sim.lineTo(arrowX + 20 * arrowDirection, arrowY);
+    sim.stroke();
+
+    sim.beginPath();
+    sim.moveTo(arrowX + 20 * arrowDirection, arrowY);
+    sim.lineTo(arrowX + 10 * arrowDirection, arrowY - 7);
+    sim.lineTo(arrowX + 10 * arrowDirection, arrowY + 7);
+    sim.closePath();
+    sim.fill();
+
+    sim.font = "15px Arial";
+    sim.fillText("자석", magnetX, 180);
+}
+
+function drawGraph() {
+    const w = graphCanvas.width;
+    const h = graphCanvas.height;
+
+    graph.clearRect(0, 0, w, h);
+
+    const centerY = h / 2;
+    const maxVoltage = Math.max(
+        0.01,
+        ...voltageHistory.map(v => Math.abs(v))
+    );
+
+    // 가운데 기준선
+    graph.strokeStyle = "#94a3b8";
+    graph.lineWidth = 1;
+    graph.beginPath();
+    graph.moveTo(0, centerY);
+    graph.lineTo(w, centerY);
+    graph.stroke();
+
+    // 그래프
+    graph.strokeStyle = "#2563eb";
+    graph.lineWidth = 2.5;
+    graph.beginPath();
+
+    voltageHistory.forEach((v, i) => {
+        const x = i * (w / 299);
+        const y = centerY - (v / maxVoltage) * (h * 0.4);
+
+        if (i === 0) {
+            graph.moveTo(x, y);
+        } else {
+            graph.lineTo(x, y);
+        }
+    });
+
+    graph.stroke();
+
+    graph.fillStyle = "#64748b";
+    graph.font = "13px Arial";
+    graph.fillText("유도 전압", 12, 20);
+    graph.fillText("+", 12, 40);
+    graph.fillText("0", 12, centerY - 5);
+    graph.fillText("-", 12, h - 15);
+}
+
+function updateLabels() {
+    document.getElementById("bValue").textContent =
+        Number(magnetic.value).toFixed(1) + " T";
+
+    document.getElementById("nValue").textContent =
+        turns.value + "회";
+
+    document.getElementById("sValue").textContent =
+        Number(speed.value).toFixed(1) + "배";
+}
+
+function animate(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+
+    const delta = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    if (running) {
+        time += delta;
+
+        const values = getValues(time);
+
+        drawSimulation(values);
+
+        const voltageMillivolts = values.emf * 1000;
+
+        document.getElementById("voltage").textContent =
+            voltageMillivolts.toFixed(2) + " mV";
+
+        let direction = "정지";
+
+        if (Math.abs(voltageMillivolts) > 0.01) {
+            direction = voltageMillivolts > 0
+                ? "양의 방향"
+                : "음의 방향";
+        }
+
+        document.getElementById("direction").textContent = direction;
+
+        voltageHistory.push(voltageMillivolts);
+
+        if (voltageHistory.length > 300) {
+            voltageHistory.shift();
+        }
+
+        drawGraph();
+    }
+
+    requestAnimationFrame(animate);
+}
+
+// 버튼 기능
+document.getElementById("toggle").addEventListener("click", function() {
+    running = !running;
+    this.textContent = running ? "일시 정지" : "다시 시작";
+});
+
+document.getElementById("reset").addEventListener("click", function() {
+    time = 0;
+    voltageHistory = [];
+
+    document.getElementById("voltage").textContent = "0.00 mV";
+    document.getElementById("direction").textContent = "정지";
+
+    drawSimulation(getValues(0));
+    drawGraph();
+});
+
+// 슬라이더 변경
+[magnetic, turns, speed].forEach(input => {
+    input.addEventListener("input", updateLabels);
+});
+
+updateLabels();
+drawSimulation(getValues(0));
+drawGraph();
+requestAnimationFrame(animate);
+</script>
+
+</body>
+</html>
